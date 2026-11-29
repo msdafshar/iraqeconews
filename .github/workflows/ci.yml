@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile check
+        run: python -m py_compile news_aggregator.py
+
+      - name: Build demo output (selftest)
+        run: python news_aggregator.py --selftest
+
+      - name: Verify generated HTML
+        run: |
+          test -f news.html
+          grep -q 'dir="rtl"' news.html
+          grep -q 'اخبار جدید' news.html
+          grep -q 'class="card"' news.html
+
+      - name: Live fetch smoke test (non-blocking)
+        run: timeout 90 python news_aggregator.py || echo "::warning::Live fetch failed (network restrictions); archive logic unaffected"
